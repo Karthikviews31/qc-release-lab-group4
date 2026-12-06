@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An IE 6300 discrete-event simulator for comparing QC hold time, on-time fill-finish starts, and cost.">
+  <title>QC Release Lab · IE 6300</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="model.js"></script>
+  <script defer src="model-checks.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a href="#lab" class="brand" aria-label="QC Release Lab workbench"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>QC Release Lab</a>
+      <nav aria-label="Project navigation">
+        <a href="#lab">Simulation Workbench</a><a href="#compare">Scenario Comparison</a><a href="#data">Model &amp; Validation</a><a href="#demo">Final Presentation</a><a href="#notes">Research Notes</a>
+      </nav>
+      <span class="course-label">Northeastern · IE 6300</span>
+    </div>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="site-title">
+      <div class="intro-title"><p class="eyebrow">Manufacturing Systems Design</p><h1 id="site-title">QC Release Testing Simulator</h1></div>
+      <p>Compare staffing, instruments, shifts, and dispatch rules to see how they affect QC hold time, on-time fill-finish starts, and total cost.</p>
+      <div class="process" aria-label="Simulated process flow">
+        <div><span>Purified batches</span><small>Batch arrivals</small></div>
+        <div><span>Release testing</span><small>Analysts and QC instruments</small></div>
+        <div><span>Incubation</span><small>Fixed delay before release</small></div>
+        <div><span>Fill-finish</span><small>Queuing and processing on finite lines</small></div>
+      </div>
+      <p class="data-banner"><span>Illustrative data</span> The defaults are classroom assumptions. Site calibration requires actual batch, shift, and cost records.</p>
+    </section>
+
+    <section id="lab" class="tab-panel" aria-labelledby="lab-title">
+      <div class="section-head"><div><h2 id="lab-title">Simulation Workbench</h2><p class="description">Use the same random seed to recreate the batch sample and isolate the effects of resource or scheduling changes.</p></div><button type="button" class="secondary" id="save">Save Scenario</button></div>
+      <div class="workspace">
+        <form id="form" class="card input-card">
+          <div class="card-title"><h3>Scenario Inputs</h3><span class="unit">Hours · batches · USD</span></div>
+          <label class="scenario-field">Scenario name<input id="scenarioName" maxlength="80" value="Current state"></label>
+          <div id="controls"></div>
+          <div class="run-actions"><button class="primary" id="run" type="submit">Run Simulation</button><button class="secondary" id="reset" type="button">Reset Defaults</button></div>
+          <p id="form-status" class="status muted" role="status"></p>
+        </form>
+
+        <div class="results" aria-label="Simulation results">
+          <div id="metrics" class="metrics" aria-live="polite"></div>
+          <article class="card">
+            <div class="card-title"><div><h3>QC Hold Time Breakdown</h3><p class="muted">Average calendar hours from batch arrival to QC release</p></div><button class="secondary compact" id="holdSVG">Download Chart</button></div>
+            <div id="hold-chart"></div>
+          </article>
+          <article class="card">
+            <div class="card-title"><div><h3>Resource Utilization and Bottlenecks</h3><p class="muted">Time busy during the arrival window and the workload required by all arriving batches</p></div></div>
+            <div id="resources"></div>
+          </article>
+          <div class="details-grid">
+            <article class="card"><h3>Flow and Due-Date Performance</h3><div id="flow-metrics"></div></article>
+            <article class="card"><h3>Cost Breakdown</h3><div id="costs"></div></article>
+          </div>
+          <article class="card"><h3>VUT and Little’s Law</h3><div id="physics"></div><a class="text-link" href="#data">Model assumptions and validation</a></article>
+        </div>
+      </div>
+      <article class="card batch-card">
+        <div class="card-title"><div><h3>Batch Details</h3><p class="muted">First 50 batches. All timestamps are hours from the start of the simulation.</p></div><button class="secondary compact" id="batchCSV">Export All Batches (CSV)</button></div>
+        <div class="table-wrap" id="batch-table"></div>
+      </article>
+    </section>
+
+    <section id="compare" class="tab-panel" hidden aria-labelledby="compare-title">
+      <div class="section-head"><div><h2 id="compare-title">Scenario Comparison</h2><p class="description">The presets share the same arrivals, sampled service times, and due dates. Each changes one decision.</p></div><div class="actions"><button class="primary" id="presets">Compare Current Inputs</button><button class="secondary" id="compareCSV">Export Comparison (CSV)</button></div></div>
+      <p id="comparison-status" class="status muted" role="status"></p>
+      <article class="card">
+        <div class="card-title"><div><h3>Cost and On-Time Performance</h3><p id="decision" class="description"></p></div><a class="text-link" href="#demo">View Presentation</a></div>
+        <div id="compare-stats" class="comparison-highlights"></div>
+      </article>
+      <article class="card">
+        <div class="card-title"><div><h3>QC Hold Time by Scenario</h3><p class="muted">Average calendar hours from arrival to QC release</p></div><button class="secondary compact" id="compareSVG">Download Chart</button></div>
+        <div id="compare-chart" class="chart-list"></div>
+      </article>
+      <article class="card">
+        <h3>Comparison Details</h3>
+        <p class="muted">Costs and the late-batch proportion cover all arriving batches. The displayed throughput and WIP use the fixed arrival window.</p>
+        <div id="comparison" class="table-wrap"></div>
+      </article>
+      <article class="card">
+        <div class="card-title"><div><h3>Saved Custom Scenarios</h3><p class="muted">Saved scenarios may use different demand, windows, or seeds. Load one to rerun it with its original inputs.</p></div><a class="text-link" href="#notes">Manage Saved Scenarios</a></div>
+        <div id="saved" class="table-wrap"></div>
+      </article>
+    </section>
+
+    <section id="data" class="tab-panel" hidden aria-labelledby="data-title">
+      <div class="section-head"><div><h2 id="data-title">Formulas, Assumptions, and Validation</h2><p class="description">Review the Factory Physics approximations and the measurement windows used in the discrete-event simulation.</p></div></div>
+      <div class="reference-grid">
+        <article class="card">
+          <h3>Process Assumptions</h3>
+          <ul class="prose-list">
+            <li><strong>System boundary.</strong> Purified batches pass through analyst work, instrument testing, and fixed incubation before QC releases them to the fill-finish queue. Fill-finish starts only after QC release. Incubation runs in calendar time with unlimited capacity. This sequence is a project assumption.</li>
+            <li><strong>Resources and shifts.</strong> Analysts and instruments are separate resource pools. QC staffing starts at midnight each day, including weekends, and shifts run back to back. Work pauses outside scheduled hours and resumes at the next opening. Fill-finish runs 24 hours a day at a fixed processing time, with one batch per line at a time. The system starts empty.</li>
+            <li><strong>Random inputs.</strong> Interarrival times can be exponential, fixed, or lognormal. Analyst and instrument work times are sampled separately from lognormal distributions with the specified coefficient of variation (CV). Each due date is the arrival time plus a sampled allowance. Setting the due-date CV to 0 makes that allowance fixed.</li>
+            <li><strong>Scheduling and batching.</strong> FCFS uses station arrival order. EDD prioritizes the earliest absolute due date, and SPT prioritizes the shortest known processing time. Jobs keep their resource once they start. An instrument run can begin during staffed hours when an instrument is free and either the group is full or the oldest waiting batch has reached the group-formation time limit. The oldest batch takes priority once that limit is reached. Instrument run time = setup time + the longest instrument time in the group.</li>
+            <li><strong>CONWIP.</strong> A batch holds a card from QC admission through QC release, including incubation. When the cap is reached, arriving batches wait for cards in arrival order. This waiting time counts toward QC hold, system WIP, and due-date performance.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>Discrete-Event Model Formulas</h3>
+          <dl class="formula-list">
+            <dt>Station cycle time</dt><dd><code>CT = CTq + Te</code>. In the simulation, Te includes active service and off-shift pauses after work begins. CTq includes any off-shift wait before work starts.</dd>
+            <dt>Total QC hold time</dt><dd><code>QC release − arrival</code> = external CONWIP wait + both QC station queues (including group formation and pre-start off-shift waits) + active QC service + off-shift pauses after work begins + incubation.</dd>
+            <dt>End-to-end cycle time</dt><dd><code>Fill-finish completion − arrival</code> = QC hold + post-release queue time + fill-finish processing time.</dd>
+            <dt>Utilization and bottlenecks</dt><dd>Utilization = busy hours in the arrival window ÷ available hours in that window. Offered load = work hours required by all arriving batches ÷ available hours in that window. Offered load can exceed 100%. The resource with the highest offered load is the modeled bottleneck. Tied resources are listed together. Each instrument run is counted once.</dd>
+            <dt>Throughput, WIP, and Little’s Law</dt><dd>Fixed-window throughput = batches completed within the arrival window ÷ days in that window. Average WIP = area under the WIP-time curve ÷ window length. For the Little’s Law check, the window runs from time zero to the later of the arrival cutoff or the last completion. That captures every batch in all three measures, so <code>WIP = TH × CT</code>. This verifies consistency within the simulation. Field validation requires plant data.</dd>
+            <dt>Due-date performance and cost</dt><dd>A batch is on time if fill-finish starts by its due date. Late-batch proportion = late batches ÷ arriving batches. On-time rate = 1 − late-batch proportion. QC release timeliness uses the same due date. Total cost = scheduled QC cost + fill-finish operating cost + fixed cost + QC holding cost + late penalties.</dd>
+          </dl>
+        </article>
+        <article class="card">
+          <h3>Multi-Server VUT: Steady-State Approximation</h3>
+          <p class="equation">CTq ≈ [(C<sub>a</sub>² + C<sub>e</sub>²) / 2] × [u<sup>√(2(c+1)) − 1</sup> / (c(1 − u))] × Te</p>
+          <p><code>u = λ × Te / c</code>. λ is the arrival rate in batches per calendar hour, c is the number of parallel resources, and Te is the mean work time multiplied by <code>24 / scheduled hours per day</code>. Instrument Te includes setup time, and a fixed setup changes the effective CV. With c = 1, the utilization term reduces to <code>u / (1 − u)</code>.</p>
+          <p>The instrument station uses an approximation of the squared CV of interdeparture times from the analyst station, <code>C<sub>d</sub>² ≈ 1 + (1 − u²)(C<sub>a</sub>² − 1) + (u²/√c)(C<sub>e</sub>² − 1)</code>. Adding CTq + Te for each station and the incubation delay gives an analytical estimate of QC hold time.</p>
+          <p>The tool computes VUT for FCFS with one batch per run, no CONWIP cap, and u &lt; 1 at both QC stations. VUT averages shift effects. The event simulation tracks off-shift pauses, batching, and due dates explicitly, so the estimates can differ.</p>
+          <p class="muted">References · <a href="https://www.ism.ac.jp/editsec/aism/pdf/029_1_0067.pdf">Sakasegawa (1977)</a> · <a href="https://www.nationalacademies.org/read/1867/chapter/22">Little’s Law</a> · <a href="https://doi.org/10.1080/00207549008942761">Spearman et al. on CONWIP</a></p>
+        </article>
+        <article class="card">
+          <h3>Cost Assumptions and Calibration Data</h3>
+          <p>The model charges scheduled QC costs from time zero through the later of the arrival cutoff or the last instrument run. Analyst and instrument rates apply per resource per scheduled hour. Fill-finish is charged per operating hour. Holding cost equals each batch’s days on QC hold times the daily rate. Late penalties are charged once per late batch. Include equipment amortization once, in either the instrument rate or fixed cost.</p>
+          <p>Short-run results depend on the empty start, sampled demand, and time needed to clear the last batches. To calibrate the simplified resource pools and process, collect station timestamps, records of simultaneous analyst and instrument use, shift calendars, retests and deviations, incubator capacity, and committed fill-finish start times.</p>
+          <div id="checklist"></div>
+          <label>Data Sources and Updates<textarea id="dataNotes" rows="4" placeholder="Record interviews, data windows, sample sizes, and items to confirm"></textarea></label>
+        </article>
+      </div>
+      <article class="card">
+        <div class="card-title"><div><h3>Model Checks and Seed Sensitivity</h3><p class="muted">Check hand-calculated cases and compare the baseline with the selected presentation scenario across 20 shared seeds.</p></div><button id="validate" class="primary">Run Validation</button></div>
+        <div id="validation" class="table-wrap" aria-live="polite"></div>
+      </article>
+    </section>
+
+    <section id="demo" class="tab-panel" hidden aria-labelledby="demo-title">
+      <div class="section-head"><div><h2 id="demo-title">Final Presentation</h2><p class="description">Use the same pair of scenarios to explain the business case to plant leadership and the model to a technical audience.</p></div><button class="secondary" id="print">Print / Save PDF</button></div>
+      <article class="card demo-controls">
+        <label>Scenario to Compare with the Baseline<select id="demo-choice"></select></label>
+        <p id="demo-source" class="muted"></p>
+      </article>
+      <div class="reference-grid speeches">
+        <article class="card speech"><p class="eyebrow">For plant leadership</p><h3>Marketing Speech</h3><div id="marketing"></div></article>
+        <article class="card speech"><p class="eyebrow">For the technical audience</p><h3>Technical Speech</h3><div id="technical"></div></article>
+      </div>
+      <article class="card">
+        <h3>Demo Sequence</h3>
+        <ol class="prose-list">
+          <li>Start in the workbench. Show the QC hold breakdown, identify the resource with the highest offered load, and explain the fill-finish start deadline.</li>
+          <li>Change one decision in Scenario Comparison. Explain the trade-off using the on-time rate, bottleneck, and change in total cost.</li>
+          <li>Use the measurement window, VUT assumptions, and validation cases to answer technical questions. Close with the illustrative inputs and the plant data needed for calibration.</li>
+        </ol>
+      </article>
+    </section>
+
+    <section id="notes" class="tab-panel" hidden aria-labelledby="notes-title">
+      <div class="section-head"><div><h2 id="notes-title">Research Notes</h2><p class="description">Save inputs, result snapshots, and feedback in this browser. You can export or import a backup.</p></div><div class="actions"><button class="secondary" id="backup">Export Backup (JSON)</button><button class="secondary" id="import">Import Backup (JSON)</button><input type="file" id="backup-file" accept=".json,application/json" hidden></div></div>
+      <div id="notebook"></div>
+    </section>
+    <footer><strong>QC Release Lab</strong><span>Northeastern University · IE 6300 Manufacturing Systems Design</span></footer>
+  </main>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
